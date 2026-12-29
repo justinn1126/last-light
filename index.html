@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Last Light</title>
+<meta name="claude:search" content="Last Light is a 3D first-person sniper story game in three chapters set in a harbor. Players walk to a vantage point, scope in, allow for wind and bullet drop, and free a captured brother. Works with Xbox controller, keyboard and mouse, or touch.">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="scope" hidden><div class="ring"></div><div class="h"></div><div class="v"></div><div class="mils"></div><div id="pred"></div></div>
+<div id="hud" hidden>
+  <div id="objective"></div>
+  <div id="compass"></div>
+  <div id="stats"></div>
+  <div id="breath"><i></i></div>
+  <div id="marker">◆<span></span></div>
+  <div id="dot"></div>
+</div>
+<div id="subs"></div>
+<div id="touch" hidden>
+  <div id="pad"><i></i></div>
+  <div class="btns">
+    <button data-t="pause">❚❚</button><button data-t="zoom">ZOOM</button><button data-t="scope">SCOPE</button>
+    <button data-t="breath">BREATH</button><button data-t="crouch">CROUCH</button><button data-t="fire" class="fire">FIRE</button>
+  </div>
+</div>
+<div id="menu"></div>
+<script type="module" src="main.js"></script>
+</body>
+</html>
