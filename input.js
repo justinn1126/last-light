@@ -48,14 +48,14 @@ export function initInput(canvas) {
   pad.addEventListener('pointerup', release); pad.addEventListener('pointercancel', release);
   for (const b of document.querySelectorAll('[data-t]')) {
     const a = b.dataset.t;
-    b.addEventListener('pointerdown', e => { e.preventDefault(); input.hit[a] = true; if (a === 'breath') touchHeld.breath = true; });
-    for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, () => { if (a === 'breath') touchHeld.breath = false; });
+    b.addEventListener('pointerdown', e => { e.preventDefault(); input.hit[a] = true; touchHeld[a] = true; });
+    for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, () => { touchHeld[a] = false; });
   }
 }
 export function poll(dt) {
   const k = a => !!keys[S.keys[a]];
   let x = (k('right') ? 1 : 0) - (k('left') ? 1 : 0) + stick.x, y = (k('back') ? 1 : 0) - (k('forward') ? 1 : 0) + stick.y;
-  const held = { sprint: k('sprint') || Math.hypot(stick.x, stick.y) > .97, breath: k('breath') || !!touchHeld.breath };
+  const held = { fire: k('fire') || !!touchHeld.fire, scope: !!touchHeld.scope, sprint: k('sprint') || Math.hypot(stick.x, stick.y) > .97, breath: k('breath') || !!touchHeld.breath };
   input.look.x += ((keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0)) * 500 * dt;
   input.look.y += ((keys.ArrowDown ? 1 : 0) - (keys.ArrowUp ? 1 : 0)) * 400 * dt;
   let p = null;

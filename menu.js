@@ -44,7 +44,7 @@ export const menu = {
     const p = progress.get();
     show('LAST LIGHT', 'A harbor. A storm coming in. Your brother is waiting.', [
       [p > 0 && p < CHAPTERS.length ? 'Continue' : 'New Game', go(() => hooks.brief(p < CHAPTERS.length ? p : 0))],
-      ['Chapters', go(menu.chapters)], ['Settings', go(() => menu.settings(menu.main))], ['How to Play', go(() => menu.help(menu.main))]]);
+      ['Free Roam', go(() => hooks.roam())], ['Chapters', go(menu.chapters)], ['Settings', go(() => menu.settings(menu.main))], ['How to Play', go(() => menu.help(menu.main))]]);
   },
   chapters() {
     show('CHAPTERS', '', [...CHAPTERS.map((c, i) => [`${i + 1}. ${c.name} ${'★'.repeat(stars.get(i))}`, go(() => hooks.brief(i)), i > progress.get()]), ['Back', go(menu.main)]], menu.main);
@@ -84,10 +84,16 @@ export const menu = {
     show('HOW TO PLAY', 'Walk up the ramp to the rooftop. Scope in, hold your breath, and fire. Bullets drop with distance and drift with the wind; the red circle shows where they will land if the ballistic marker is on. ' +
       'XBOX: left stick move, right stick look, LT scope, RT fire, LB breath, RB zoom, L3 sprint, B crouch, Menu pause. ' +
       'KEYBOARD: WASD move, mouse or arrows look, F or right-click scope, Space or click fire, Q breath, E or wheel zoom, Shift sprint, C crouch, P pause. ' +
+      'FREE ROAM: R or X button uses cars and activities, M or View opens the map, V or R3 changes camera; when driving RT or W accelerates, LT or S brakes, LB or Q honks. ' +
       'TOUCH: left stick move, drag the screen to look, buttons for everything else.', [['Back', go(back)]], back);
   },
   pause() {
     show('PAUSED', '', [['Resume', hooks.resume], ['Restart Chapter', hooks.restart], ['Settings', go(() => menu.settings(menu.pause))], ['How to Play', go(() => menu.help(menu.pause))], ['Main Menu', go(hooks.quit)]], hooks.resume);
+  },
+  roamPause() {
+    show('PAUSED', 'Progress saves automatically.', [['Resume', hooks.resumeRoam],
+      ['Change weather', redraw(() => hooks.weather())], ['Pass 3 hours', redraw(() => hooks.time())],
+      ['Settings', go(() => menu.settings(menu.roamPause))], ['Main Menu', go(hooks.quit)]], hooks.resumeRoam);
   },
   result(win, text, i, stats) {
     const last = win && i === CHAPTERS.length - 1;

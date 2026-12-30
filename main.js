@@ -14,6 +14,7 @@ import { sfx, ambience, music, speak } from './audio.js';
 import { cinema, INTRO, OUTRO } from './cinematic.js';
 import { stars } from './settings.js';
 import { createIntel, NOTES } from './intel.js';
+import { createRoam } from './roam.js';
 
 const V = THREE.Vector3, $ = id => document.getElementById(id);
 const renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' });
@@ -24,6 +25,7 @@ const camera = new THREE.PerspectiveCamera(70, 1, .1, 2000);
 camera.rotation.order = 'YXZ'; scene.add(camera);
 const world = createWorld(scene);
 const intel = createIntel(scene);
+const roam = createRoam(scene, camera, world);
 const hard = () => ({ Easy: .5, Normal: 1, Hard: 1.6 })[S.difficulty];
 
 // Rifle view model.
@@ -104,8 +106,14 @@ function load(i) {
 const hooks = {
   apply,
   brief(i) { state = 'menu'; load(i); ui(false); menu.brief(i); },
+  roam() {
+    cinema.stop(); menu.hide(); mission.group.visible = false; roam.enter(); state = 'roam'; document.body.classList.add('roaming'); rifle.visible = false; ui(true);
+  },
+  resumeRoam() { menu.hide(); state = 'roam'; ui(true); },
+  weather() { roam.cycleWeather(); },
+  time() { roam.skipTime(); },
   start(i, skip) {
-    cinema.stop(); load(i); menu.hide(); state = 'play'; ready = false;
+    leaveRoam(); cinema.stop(); load(i); menu.hide(); state = 'play'; ready = false;
     Object.assign(player, { yaw: -.9, pitch: 0, crouch: false, eye: 1.65, vy: 0 });
     player.pos.set(16, groundHeight(16, 16), 16); player.vel.set(0, 0, 0);
     player.yaw = .95;
@@ -117,10 +125,13 @@ const hooks = {
   },
   restart() { hooks.start(chapter, true); },
   resume() { menu.hide(); state = 'play'; ui(true); },
-  quit() { cinema.stop(); state = 'menu'; load(0); ui(false); menu.main(); }
+  quit() { leaveRoam(); cinema.stop(); state = 'menu'; load(0); ui(false); menu.main(); }
 };
+function leaveRoam() { roam.exit(); document.body.classList.remove('roaming'); $('subs').textContent = ''; }
 function pause() { state = 'pause'; ui(false); menu.pause(); }
-document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'play') pause(); });
+const pauseRoam = () => { state = 'pause'; roam.pauseSave(); ui(false); menu.roamPause(); };
+document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'play') pause(); if (document.hidden && state === 'roam') pauseRoam(); });
+addEventListener('pagehide', () => roam.pauseSave());
 
 function move(dt) {
   const sprint = input.held.sprint && !rifleState.scoped && !player.crouch;
@@ -286,13 +297,15 @@ renderer.setAnimationLoop(now => {
     if (h.ok || h.fire || h.pause || h.backout) cinema.skip();
     else { if (!mission.result()) mission.update(0); else mission.update(dt); cinema.update(dt, camera); }
   } else if (menu.open) menu.navigate(input.hit);
-  else if (state === 'play') {
+  else if (state === 'roam') {
+    if (input.hit.pause) pauseRoam(); else roam.update(dt, time);
+  } else if (state === 'play') {
     if (input.hit.pause) pause();
     else step(dt);
   }
   if (state === 'menu') mission.update(dt * (chapter === 2 ? 0 : 1));
-  if (world.update(state === 'pause' ? 0 : dt, time, windNow())) sfx.thunder();
-  look(dt);
+  if (!roam.active && world.update(state === 'pause' ? 0 : dt, time, windNow())) sfx.thunder();
+  if (!roam.active) look(dt); else renderer.toneMappingExposure = world.exposure;
   const tense = state === 'cine' ? .45 : state !== 'play' || !ready ? 0 : rifleState.scoped ? 1 : .5;
   music(tense);
   if (state === 'play') hud();
@@ -303,9 +316,9 @@ renderer.setAnimationLoop(now => {
   }
   if (subT > 0 && (subT -= dt) <= 0) $('subs').textContent = '';
   flashLight.intensity *= Math.exp(-25 * dt);
-  ambience(windNow(), world.raining, time);
+  ambience(roam.active ? roam.atmo.wind : windNow(), roam.active ? roam.atmo.rain > .2 : world.raining, time);
   grade.uniforms.time.value = time % 10; grade.uniforms.blur.value = state === 'play' && player.vel.length() > 5 ? .5 : 0;
   composer.render();
   clear();
 });
-window.game = { get path() { return path; }, player, rifleState, hooks, get mission() { return mission; }, get state() { return state; }, get ready() { return ready; }, camera, input };
+window.game = { roam, get path() { return path; }, player, rifleState, hooks, get mission() { return mission; }, get state() { return state; }, get ready() { return ready; }, camera, input };

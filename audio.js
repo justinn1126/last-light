@@ -38,7 +38,8 @@ export const sfx = {
   bolt() { burst(3500, .06, .4, 'bandpass', .55); burst(2200, .08, .4, 'bandpass', .8); },
   hit() { burst(1800, .18, .6, 'bandpass'); },
   crash() { burst(250, 1.2, 1.5); burst(1200, .5, .5, 'bandpass'); },
-  step() { burst(500, .07, .16); },
+  step(surface) { burst({ grass: 280, road: 900, wet: 2600, snow: 1500 }[surface] || 500, surface === 'snow' ? .14 : .07, .16, surface === 'wet' ? 'bandpass' : 'lowpass'); },
+  horn() { if (!ac) return; for (const f of [330, 415]) { const o = ac.createOscillator(), g = ac.createGain(); o.type = 'square'; o.frequency.value = f; g.gain.value = .08; o.connect(g).connect(master); o.start(); o.stop(ac.currentTime + .45); } },
   heart() { burst(90, .12, .9); burst(90, .1, .6, 'lowpass', .18); },
   thunder() { burst(160, 3, .9); }
 };
@@ -76,3 +77,11 @@ export function speak(who, text) {
   speechSynthesis.speak(u);
 }
 export const hush = () => window.speechSynthesis?.cancel();
+
+let eng, engG;
+export function engine(speed, on) {
+  if (!ac) return;
+  if (!eng) { eng = ac.createOscillator(); engG = ac.createGain(); const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 500; eng.type = 'sawtooth'; engG.gain.value = 0; eng.connect(f).connect(engG).connect(master); eng.start(); }
+  const gear = speed % 13; // rising pitch that drops at each gear change
+  eng.frequency.value = 45 + gear * 6 + Math.min(speed, 50); engG.gain.value = on ? .13 + Math.min(.1, speed * .003) : 0;
+}

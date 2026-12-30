@@ -102,7 +102,7 @@ export function createWorld(scene) {
     const far = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), walls[1]); far.position.y = h / 2;
     lod.addLevel(near, 0); lod.addLevel(far, 260); lod.position.set(x, 0, z); scene.add(lod);
   };
-  for (let x = -60; x <= 60; x += 20) building(x, 68, 17, 9 + rnd() * 9, 12, -1);
+  for (let x = -60; x <= 60; x += 20) if (x) building(x, 68, 17, 9 + rnd() * 9, 12, -1);
   for (const s of [-1, 1]) for (let z = 10; z < 55; z += 18) building(s * 74, z, 14, 8 + rnd() * 8, 15, 1);
   colliders.push({ x0: -70, x1: 70, z0: 61, z1: 80, top: 20 });
   box(260, 2, 70, concrete, 0, -1, -165, { cast: false, solid: false });
@@ -168,6 +168,21 @@ export function createWorld(scene) {
   let mood = MOODS[0], age = 0, flash = 0;
   const u = sky.material.uniforms;
   return {
+    // Free roam drives the sky and lights every frame.
+    apply(m, t, cam) {
+      u.top.value.copy(m.top); u.low.value.copy(m.low); u.sunC.value.copy(m.sun); u.cover.value = m.cover; u.time.value = t; u.sun.value.copy(m.dir);
+      sunLight.color.copy(m.sun); sunLight.intensity = m.light; hemi.color.copy(m.low); hemi.intensity = m.hemi;
+      scene.fog.color.copy(m.low).multiplyScalar(.85); scene.fog.density = m.fog; sky.position.copy(cam);
+      for (const l of lamps) l.intensity = m.lamps; for (const l of flood) l.intensity = m.lamps; rain.visible = false;
+      water.material.uniforms.sunDirection.value.copy(m.dir); water.material.uniforms.sunColor.value.copy(m.sun); water.material.uniforms.time.value = t * .6;
+      this.exposure = m.expo;
+    },
+    // Keep the shadow area around the player in the large world.
+    follow(p, roaming) {
+      sunLight.target.position.set(roaming ? p.x : 0, roaming ? p.y : 0, roaming ? p.z : -40);
+      if (roaming) sunLight.position.copy(u.sun.value).multiplyScalar(180).add(sunLight.target.position); else sky.position.set(0, 0, 0);
+    },
+    exposure: 1,
     MOODS,
     get raining() { return mood.rain; },
     setMood(i) {

@@ -5,7 +5,7 @@ import { sfx } from './audio.js';
 import { ACT2, createAct2 } from './act2.js';
 const V = THREE.Vector3, DECK = 2, Z = -100;
 
-function person(coat, cap) {
+export function person(coat, cap) {
   const g = new THREE.Group();
   const m = c => new THREE.MeshStandardMaterial({ color: c, roughness: .8 });
   const skin = m(0xb98466), cloth = m(coat), dark = m(0x1c2028);
@@ -22,7 +22,7 @@ function person(coat, cap) {
   g.userData.limbs = [limb(-.13, .85, .1, .62, dark), limb(.13, .85, .1, .62, dark), limb(-.33, 1.45, .075, .5, cloth), limb(.33, 1.45, .075, .5, cloth)];
   return g;
 }
-function animate(p, t, amount) {
+export function animate(p, t, amount) {
   const s = Math.sin(t) * amount;
   p.userData.limbs.forEach((l, i) => l.rotation.x = [s, -s, -s * .8, s * .8][i]);
 }

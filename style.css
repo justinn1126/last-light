@@ -34,3 +34,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#05070b;color:#e9edf5;
 #cine{position:fixed;inset:0;border-block:solid #000 9vh;pointer-events:none}
 #caption{position:absolute;bottom:2vh;left:5vw;right:5vw;text-align:center;font-size:17px;text-shadow:0 2px 6px #000,0 0 3px #000}
 #skip{position:absolute;right:14px;top:8px;pointer-events:auto;background:#0009;color:#fff;border:1px solid #fff5;padding:8px 14px;font:600 12px system-ui}
+#map{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);border:2px solid #fff6;z-index:2;touch-action:none}
+body:not(.roaming) .roam{display:none}
+body.roaming .btns [data-t=crouch],body.roaming .btns [data-t=zoom]{display:none}
+body.roaming #breath,body.roaming #marker,body.roaming #dot{display:none}

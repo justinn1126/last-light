@@ -1,7 +1,7 @@
 const DEF = {
   quality: 'High', difficulty: 'Normal', volume: 80, music: 60, voice: true, sensitivity: 5, invertY: false, assist: true,
-  keys: { forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', sprint: 'ShiftLeft', crouch: 'KeyC', scope: 'KeyF', fire: 'Space', breath: 'KeyQ', zoom: 'KeyE' },
-  pad: { fire: 7, scope: 6, breath: 4, zoom: 5, sprint: 10, crouch: 1 }
+  keys: { forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', sprint: 'ShiftLeft', crouch: 'KeyC', scope: 'KeyF', fire: 'Space', breath: 'KeyQ', zoom: 'KeyE', use: 'KeyR', map: 'KeyM', view: 'KeyV' },
+  pad: { fire: 7, scope: 6, breath: 4, zoom: 5, sprint: 10, crouch: 1, use: 2, view: 11, map: 8 }
 };
 function read(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }
 const saved = read('ll-settings', {});
