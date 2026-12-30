@@ -182,7 +182,7 @@ export function createRoam(scene, camera, world) {
       camera.fov += (fov - camera.fov) * Math.min(1, dt * 6); camera.updateProjectionMatrix();
       atmo.update(dt, t, camera.position, world);
       world.follow(p.pos, true);
-      land.look(a.dark, a.wet, a.snow);
+      land.look(a.dark, a.wet, a.snow, t);
       if (a.thunder) { sfx.thunder(); a.thunder = false; }
       discoveries();
       // Optional challenge: a timed loop through the city.
