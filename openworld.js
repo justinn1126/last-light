@@ -52,8 +52,8 @@ export function createOpenWorld(scene) {
   leaf.onBeforeCompile = (shader) => {
     shader.uniforms.uFoliageWindTime = windUniform;
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\\nuniform float uFoliageWindTime;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\\ntransformed.x += sin(position.y * 0.42 + uFoliageWindTime) * 0.045 * max(position.y, 0.0);\\ntransformed.z += cos(position.y * 0.31 + uFoliageWindTime * 0.73) * 0.025 * max(position.y, 0.0);');
+      .replace('#include <common>', '#include <common>\nuniform float uFoliageWindTime;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.x += sin(position.y * 0.42 + uFoliageWindTime) * 0.045 * max(position.y, 0.0);\ntransformed.z += cos(position.y * 0.31 + uFoliageWindTime * 0.73) * 0.025 * max(position.y, 0.0);');
   };
   leaf.customProgramCacheKey = () => 'last-light-foliage-wind-v1';
   const bulb = std(0x222222, { emissive: 0xffd39a, emissiveIntensity: 0 });
