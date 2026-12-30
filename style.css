@@ -31,3 +31,6 @@ html,body{margin:0;height:100%;overflow:hidden;background:#05070b;color:#e9edf5;
 .btns{position:absolute;right:10px;bottom:calc(26px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(3,68px);gap:8px;pointer-events:auto}
 .btns button{height:48px;border-radius:10px;border:1px solid #fff5;background:#0007;color:#fff;font:600 11px system-ui}
 .btns .fire{background:#8a2b22cc}
+#cine{position:fixed;inset:0;border-block:solid #000 9vh;pointer-events:none}
+#caption{position:absolute;bottom:2vh;left:5vw;right:5vw;text-align:center;font-size:17px;text-shadow:0 2px 6px #000,0 0 3px #000}
+#skip{position:absolute;right:14px;top:8px;pointer-events:auto;background:#0009;color:#fff;border:1px solid #fff5;padding:8px 14px;font:600 12px system-ui}

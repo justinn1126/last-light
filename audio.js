@@ -42,3 +42,37 @@ export const sfx = {
   heart() { burst(90, .12, .9); burst(90, .1, .6, 'lowpass', .18); },
   thunder() { burst(160, 3, .9); }
 };
+
+// Generated score: slow pads, a low drone and a pulse that builds with tension.
+let musicG, nextBeat = 0, beat = 0;
+const CHORDS = [[50, 57, 62, 65], [46, 53, 62, 65], [43, 55, 58, 62], [45, 52, 61, 64]];
+const hz = n => 440 * 2 ** ((n - 69) / 12);
+function note(n, when, dur, gain, type, cutoff, attack) {
+  const o = ac.createOscillator(), f = ac.createBiquadFilter(), g = ac.createGain();
+  o.type = type; o.frequency.value = hz(n); o.detune.value = Math.random() * 8 - 4;
+  f.type = 'lowpass'; f.frequency.value = cutoff;
+  g.gain.setValueAtTime(0, when); g.gain.linearRampToValueAtTime(gain, when + attack); g.gain.linearRampToValueAtTime(0, when + dur);
+  o.connect(f).connect(g).connect(musicG); o.start(when); o.stop(when + dur + .05);
+}
+export function music(tension) {
+  if (!ac || ac.state !== 'running') return;
+  if (!musicG) { musicG = ac.createGain(); musicG.connect(master); }
+  musicG.gain.value = S.music / 100;
+  if (nextBeat < ac.currentTime) nextBeat = ac.currentTime + .05;
+  while (nextBeat < ac.currentTime + .3) {
+    const c = CHORDS[Math.floor(beat / 8) % 4];
+    if (beat % 8 === 0) { for (const n of c) note(n, nextBeat, 5.2, .035, 'sawtooth', 700 + tension * 900, 1.4); note(c[0] - 12, nextBeat, 5, .12, 'sine', 400, .8); }
+    if (tension > .3) note(c[0] - 12, nextBeat, .22, .16 * tension, 'triangle', 500, .01);
+    if (tension > .6 && beat % 2) burst(6000, .05, .05 * S.music / 100, 'highpass', nextBeat - ac.currentTime);
+    if (beat % 16 === 4) note(c[2] + 12, nextBeat, 2.4, .05, 'sine', 3000, .05);
+    nextBeat += tension > .6 ? .34 : .6; beat++;
+  }
+}
+export function speak(who, text) {
+  if (!S.voice || !window.speechSynthesis) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.pitch = { MARA: 1.15, THEO: .85, 'CREW BOSS': .5 }[who] ?? 1; u.rate = 1.02; u.volume = S.volume / 100;
+  speechSynthesis.speak(u);
+}
+export const hush = () => window.speechSynthesis?.cancel();

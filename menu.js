@@ -1,5 +1,5 @@
 // Screens: main menu, chapters, settings, controls, briefing, pause and results.
-import { S, save, progress, resetControls } from './settings.js';
+import { S, save, progress, resetControls, stars } from './settings.js';
 import { CHAPTERS } from './missions.js';
 import { input } from './input.js';
 import { volume, init as audioInit } from './audio.js';
@@ -43,11 +43,11 @@ export const menu = {
   main() {
     const p = progress.get();
     show('LAST LIGHT', 'A harbor. A storm coming in. Your brother is waiting.', [
-      [p > 0 && p < 3 ? 'Continue' : 'New Game', go(() => hooks.brief(p < 3 ? p : 0))],
+      [p > 0 && p < CHAPTERS.length ? 'Continue' : 'New Game', go(() => hooks.brief(p < CHAPTERS.length ? p : 0))],
       ['Chapters', go(menu.chapters)], ['Settings', go(() => menu.settings(menu.main))], ['How to Play', go(() => menu.help(menu.main))]]);
   },
   chapters() {
-    show('CHAPTERS', '', [...CHAPTERS.map((c, i) => [`${i + 1}. ${c.name}`, go(() => hooks.brief(i)), i > progress.get()]), ['Back', go(menu.main)]], menu.main);
+    show('CHAPTERS', '', [...CHAPTERS.map((c, i) => [`${i + 1}. ${c.name} ${'★'.repeat(stars.get(i))}`, go(() => hooks.brief(i)), i > progress.get()]), ['Back', go(menu.main)]], menu.main);
   },
   brief(i) {
     show(`${i + 1} · ${CHAPTERS[i].name.toUpperCase()}`, CHAPTERS[i].brief, [['Begin', () => hooks.start(i)], ['Main Menu', go(menu.main)]], menu.main);
@@ -58,6 +58,9 @@ export const menu = {
     show('SETTINGS', 'Select an option to change it.', [
       [`Graphics: ${S.quality}`, cycle('quality', ['Low', 'Medium', 'High'])],
       [`Volume: ${S.volume}%`, cycle('volume', [0, 20, 40, 60, 80, 100])],
+      [`Difficulty: ${S.difficulty}`, cycle('difficulty', ['Easy', 'Normal', 'Hard'])],
+      [`Music: ${S.music}%`, cycle('music', [0, 20, 40, 60, 80, 100])],
+      [`Voices: ${S.voice ? 'On' : 'Off'}`, cycle('voice', [false, true])],
       [`Look sensitivity: ${S.sensitivity}`, cycle('sensitivity', [1, 2, 3, 4, 5, 6, 7, 8, 9, 10])],
       [`Invert look Y: ${S.invertY ? 'On' : 'Off'}`, cycle('invertY', [false, true])],
       [`Ballistic marker: ${S.assist ? 'On' : 'Off'}`, cycle('assist', [false, true])],
@@ -88,8 +91,8 @@ export const menu = {
   },
   result(win, text, i, stats) {
     const last = win && i === CHAPTERS.length - 1;
-    show(last ? 'THE END' : win ? 'CHAPTER COMPLETE' : 'MISSION FAILED', `${text}  ${stats}${last ? '  Theo is safe. The harbor goes dark behind you.' : ''}`,
-      [...(win && !last ? [['Next Chapter', go(() => hooks.brief(i + 1))]] : []), [win ? 'Replay' : 'Retry', go(() => hooks.start(i))], ['Main Menu', go(hooks.quit)]]);
+    show(last ? 'THE END' : win ? 'CHAPTER COMPLETE' : 'MISSION FAILED', `${text}  ${stats}${last ? '  The sun comes up on a quiet harbor.' : ''}`,
+      [...(win && !last ? [['Next Chapter', go(() => hooks.brief(i + 1))]] : []), [win ? 'Replay' : 'Retry', go(() => hooks.start(i, true))], ['Main Menu', go(hooks.quit)]]);
   }
 };
 const PAD = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu', 'L3', 'R3', 'Up', 'Down', 'Left', 'Right'];

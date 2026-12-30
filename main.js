@@ -10,7 +10,10 @@ import { createWorld, groundHeight, colliders, solids, NEST } from './world.js';
 import { createMission, CHAPTERS } from './missions.js';
 import { input, initInput, poll, clear } from './input.js';
 import { menu } from './menu.js';
-import { sfx, ambience } from './audio.js';
+import { sfx, ambience, music, speak } from './audio.js';
+import { cinema, INTRO, OUTRO } from './cinematic.js';
+import { stars } from './settings.js';
+import { createIntel, NOTES } from './intel.js';
 
 const V = THREE.Vector3, $ = id => document.getElementById(id);
 const renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' });
@@ -20,6 +23,8 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(70, 1, .1, 2000);
 camera.rotation.order = 'YXZ'; scene.add(camera);
 const world = createWorld(scene);
+const intel = createIntel(scene);
+const hard = () => ({ Easy: .5, Normal: 1, Hard: 1.6 })[S.difficulty];
 
 // Rifle view model.
 const rifle = new THREE.Group();
@@ -83,30 +88,36 @@ const rifleState = { ammo: 0, cool: 0, recoil: 0, scoped: false, zoom: 0, breath
 const ZOOM = [9, 4.5];
 let state = 'menu', chapter = 0, mission = null, bullet = null, time = 0, playTime = 0, shots = 0, endDelay = 0, subT = 0, ready = false;
 
-const subtitle = (text, s = 5) => { $('subs').textContent = text; subT = s; };
+const subtitle = (text, s = 5) => {
+  $('subs').textContent = text; subT = s;
+  const [who, ...rest] = text.split(': '); if (rest.length && who !== 'FILE FOUND') speak(who.split(' ')[0], rest.join(': '));
+};
+let path = [];
 function ui(playing) {
   $('hud').hidden = !playing; $('touch').hidden = !(playing && input.touch);
   if (!playing) { $('scope').hidden = true; $('subs').textContent = ''; document.exitPointerLock?.(); }
 }
 function load(i) {
-  chapter = i; mission?.dispose(); mission = createMission(scene, i);
-  renderer.toneMappingExposure = world.setMood(i).expo;
+  chapter = i; mission?.dispose(); mission = createMission(scene, i); intel.place(i);
+  renderer.toneMappingExposure = world.setMood(CHAPTERS[i].mood ?? i).expo;
 }
 const hooks = {
   apply,
   brief(i) { state = 'menu'; load(i); ui(false); menu.brief(i); },
-  start(i) {
-    load(i); menu.hide(); state = 'play'; ready = false;
+  start(i, skip) {
+    cinema.stop(); load(i); menu.hide(); state = 'play'; ready = false;
     Object.assign(player, { yaw: -.9, pitch: 0, crouch: false, eye: 1.65, vy: 0 });
     player.pos.set(16, groundHeight(16, 16), 16); player.vel.set(0, 0, 0);
     player.yaw = .95;
     Object.assign(rifleState, { ammo: CHAPTERS[i].ammo, cool: 0, recoil: 0, scoped: false, zoom: 0, breath: 1 });
     bullet = null; tracer.visible = false; playTime = 0; shots = 0; endDelay = 0;
-    ui(true); subtitle('Head up the ramp to the rooftop.', 6);
+    const begin = () => { state = 'play'; ui(true); subtitle('Head up the ramp to the rooftop.', 6); };
+    if (skip) begin();
+    else { state = 'cine'; ui(false); rifle.visible = false; cinema.play(INTRO[i], begin); }
   },
-  restart() { hooks.start(chapter); },
+  restart() { hooks.start(chapter, true); },
   resume() { menu.hide(); state = 'play'; ui(true); },
-  quit() { state = 'menu'; load(0); ui(false); menu.main(); }
+  quit() { cinema.stop(); state = 'menu'; load(0); ui(false); menu.main(); }
 };
 function pause() { state = 'pause'; ui(false); menu.pause(); }
 document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'play') pause(); });
@@ -135,7 +146,7 @@ function move(dt) {
   if (Math.floor(player.stride) !== before && v > .5) sfx.step();
 }
 // Bullet flight: gravity plus a sideways push from the wind.
-const windNow = () => CHAPTERS[chapter].wind * (1 + .12 * Math.sin(time * .5));
+const windNow = () => CHAPTERS[chapter].wind * hard() * (1 + .12 * Math.sin(time * .5));
 function integrate(b, dt) {
   b.vel.x += windNow() * .9 * dt; b.vel.y -= 9.81 * dt; b.pos.addScaledVector(b.vel, dt); b.age += dt;
 }
@@ -148,7 +159,7 @@ function fire() {
   if (!ready) { subtitle('Get up to the rooftop first.', 3); return; }
   if (rifleState.ammo <= 0) return;
   rifleState.ammo--; rifleState.cool = 1.3; rifleState.recoil = 1; shots++;
-  bullet = newBullet(); flashLight.intensity = 60; sfx.shot(); sfx.bolt();
+  bullet = newBullet(); path = [bullet.pos.clone()]; flashLight.intensity = 60; sfx.shot(); sfx.bolt();
 }
 const ray = new THREE.Raycaster();
 function wall(a, b) {
@@ -163,6 +174,7 @@ function flyBullet(dt) {
     integrate(bullet, 1 / 240);
     const blocker = wall(a, bullet.pos);
     const hit = mission.shot(a, blocker || bullet.pos);
+    path.push((hit || blocker || bullet.pos).clone());
     if (hit || blocker) { burst(hit || blocker); bullet = null; }
     else if (bullet.pos.y < -1.6 || bullet.age > 2) { if (bullet.pos.y < -1.6) burst(bullet.pos); bullet = null; }
   }
@@ -189,7 +201,7 @@ function hud() {
   mk.style.left = THREE.MathUtils.clamp(behind ? (p.x > 0 ? -1 : 1) : p.x, -.9, .9) * 50 + 50 + '%';
   mk.style.top = 50 - THREE.MathUtils.clamp(behind ? -.6 : p.y, -.7, .65) * 50 + '%';
   mk.lastElementChild.textContent = Math.round(camera.position.distanceTo(target)) + ' m';
-  const pred = $('pred'); pred.hidden = !(S.assist && rifleState.scoped && ready);
+  const pred = $('pred'); pred.hidden = !(S.assist && S.difficulty !== 'Hard' && rifleState.scoped && ready);
   if (!pred.hidden) { const q = predict(); pred.style.left = (q.x * .5 + .5) * innerWidth + 'px'; pred.style.top = (.5 - q.y * .5) * innerHeight + 'px'; }
 }
 function step(dt) {
@@ -202,6 +214,7 @@ function step(dt) {
   player.yaw -= input.look.x * sens;
   player.pitch = THREE.MathUtils.clamp(player.pitch - input.look.y * sens * (S.invertY ? -1 : 1), -1.3, 1.3);
   move(dt);
+  if (intel.update(time, player.pos)) { subtitle(`FILE FOUND: ${NOTES[chapter]}`, 7); }
   if (!ready && player.pos.y > 4.9 && player.pos.distanceTo(NEST) < 7) {
     ready = true; subtitle(CHAPTERS[chapter].start[0], 7);
     // Turn toward the target.
@@ -219,20 +232,32 @@ function step(dt) {
   const res = mission.result();
   if (res) {
     endDelay += dt;
-    if (endDelay > 2) {
-      state = 'result'; ui(false);
-      if (res.win) progress.set(chapter + 1);
-      menu.result(res.win, res.text || CHAPTERS[chapter].done, chapter, `Shots: ${shots}. Time: ${Math.round(playTime)} s.`);
-    } else if (res.win) subtitle(CHAPTERS[chapter].done, 3);
+    if (endDelay > (res.win ? .8 : 2)) finishChapter(res);
   }
+}
+function finishChapter(res) {
+  ui(false);
+  const i = chapter, info = CHAPTERS[i], used = shots, secs = Math.round(playTime);
+  const show = () => {
+    state = 'result'; ui(false); tracer.visible = false;
+    let text = res.text || info.done, extra = `Shots: ${used}. Time: ${secs} s.`;
+    if (res.win) {
+      const n = Math.max(1, 3 - (used - (info.par || 1))); stars.set(i, n); progress.set(i + 1); extra += `  ${'★'.repeat(n)}${'☆'.repeat(3 - n)}`;
+    }
+    menu.result(res.win, text, i, extra);
+  };
+  if (!res.win) return show();
+  state = 'cine'; rifle.visible = false;
+  cinema.play([{ path: path.slice(), bullet: tracer, dur: 2.8 }, ...OUTRO[i]], show);
 }
 function look(dt) {
   if (state === 'menu' || !mission) { // slow cinematic camera behind the menus
     camera.position.set(Math.sin(time * .05) * 30, 11, 30);
     camera.lookAt(0, 4, -90); camera.fov = 55; rifle.visible = false; camera.updateProjectionMatrix(); return;
   }
+  if (state === 'cine') { $('scope').hidden = true; rifle.visible = false; return; }
   const sc = rifleState.scoped && state === 'play';
-  const amp = !sc ? 0 : (input.held.breath && rifleState.breath > 0 ? .00025 : player.crouch ? .0018 : .0036);
+  const amp = !sc ? 0 : (input.held.breath && rifleState.breath > 0 ? .00025 : player.crouch ? .0018 : .0036) * hard();
   const bob = sc ? 0 : Math.sin(player.stride * Math.PI * 2) * Math.min(1, player.vel.length() / 4) * .04;
   camera.position.set(player.pos.x, player.pos.y + player.eye + bob, player.pos.z);
   camera.rotation.set(player.pitch + Math.sin(time * 2.6) * amp * .7 + rifleState.recoil ** 3 * .02, player.yaw + Math.sin(time * 1.5) * amp, 0);
@@ -248,6 +273,7 @@ function look(dt) {
 }
 
 menu.init(hooks);
+$('skip').onclick = () => cinema.skip();
 initInput($('view'));
 apply();
 hooks.quit();
@@ -255,7 +281,11 @@ let last = performance.now();
 renderer.setAnimationLoop(now => {
   const dt = Math.min(.05, (now - last) / 1000); last = now; time += dt;
   poll(dt);
-  if (menu.open) menu.navigate(input.hit);
+  if (state === 'cine') {
+    const h = input.hit;
+    if (h.ok || h.fire || h.pause || h.backout) cinema.skip();
+    else { if (!mission.result()) mission.update(0); else mission.update(dt); cinema.update(dt, camera); }
+  } else if (menu.open) menu.navigate(input.hit);
   else if (state === 'play') {
     if (input.hit.pause) pause();
     else step(dt);
@@ -263,6 +293,8 @@ renderer.setAnimationLoop(now => {
   if (state === 'menu') mission.update(dt * (chapter === 2 ? 0 : 1));
   if (world.update(state === 'pause' ? 0 : dt, time, windNow())) sfx.thunder();
   look(dt);
+  const tense = state === 'cine' ? .45 : state !== 'play' || !ready ? 0 : rifleState.scoped ? 1 : .5;
+  music(tense);
   if (state === 'play') hud();
   if (sparkLife > 0) {
     sparkLife -= dt;
@@ -276,4 +308,4 @@ renderer.setAnimationLoop(now => {
   composer.render();
   clear();
 });
-window.game = { player, rifleState, hooks, get mission() { return mission; }, get state() { return state; }, get ready() { return ready; }, camera, input };
+window.game = { get path() { return path; }, player, rifleState, hooks, get mission() { return mission; }, get state() { return state; }, get ready() { return ready; }, camera, input };

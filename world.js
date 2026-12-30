@@ -138,6 +138,16 @@ export function createWorld(scene) {
     box(8, 1.4, 3, hull, 0, .3, 0, { parent: g, solid: false }); box(3, 1.3, 2.2, rail, -1, 1.6, 0, { parent: g, solid: false });
   }
 
+  // Soft cones of light under the lamps.
+  const coneM = new THREE.MeshBasicMaterial({ color: 0xffb870, transparent: true, opacity: .05, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  for (const l of lamps) { const c = new THREE.Mesh(new THREE.ConeGeometry(2.4, 5, 20, 1, true), coneM); c.position.set(l.position.x, l.position.y - 2.2, l.position.z - .6); scene.add(c); }
+  // Seagulls circling the harbor.
+  const wing = new THREE.BufferGeometry().setFromPoints([new V(0, 0, 0), new V(.9, 0, .1), new V(0, 0, .35)]);
+  const gullM = new THREE.MeshBasicMaterial({ color: 0xb9c0c8, side: THREE.DoubleSide });
+  const gulls = Array.from({ length: 14 }, (_, i) => {
+    const g = new THREE.Group(), a = new THREE.Mesh(wing, gullM), b = new THREE.Mesh(wing, gullM); b.scale.x = -1; g.add(a, b); scene.add(g);
+    return { g, a, b, r: 14 + rnd() * 30, h: 22 + rnd() * 14, s: .15 + rnd() * .2, p: i * 1.7 };
+  });
   // Rain.
   const count = 5000, pos = new Float32Array(count * 6);
   for (let i = 0; i < count; i++) {
@@ -151,7 +161,9 @@ export function createWorld(scene) {
   const MOODS = [
     { top: 0x243b6b, low: 0xe58a55, sun: 0xffa858, dir: [-.5, .16, -.85], light: 2.8, hemi: .9, fog: .0028, cover: .48, rain: false, lamps: 25, expo: 1 },
     { top: 0x03060f, low: 0x1b2a44, sun: 0x9db8ff, dir: [.4, .55, -.7], light: .8, hemi: 1.3, fog: .0038, cover: .7, rain: true, lamps: 90, expo: 1.35 },
-    { top: 0x171c38, low: 0x8a5a68, sun: 0xff7b4a, dir: [.55, .07, -.8], light: 1.8, hemi: 1, fog: .0055, cover: .65, rain: false, lamps: 55, expo: 1.05 }
+    { top: 0x171c38, low: 0x8a5a68, sun: 0xff7b4a, dir: [.55, .07, -.8], light: 1.8, hemi: 1, fog: .0055, cover: .65, rain: false, lamps: 55, expo: 1.05 },
+    { top: 0x02040a, low: 0x26384f, sun: 0xaec6ff, dir: [-.45, .4, -.8], light: .9, hemi: 1.3, fog: .0048, cover: .55, rain: true, lamps: 70, expo: 1.3 },
+    { top: 0x4a6fa8, low: 0xf2b184, sun: 0xffd0a0, dir: [.35, .12, -.93], light: 3, hemi: 1.1, fog: .0022, cover: .42, rain: false, lamps: 10, expo: 1 }
   ];
   let mood = MOODS[0], age = 0, flash = 0;
   const u = sky.material.uniforms;
@@ -181,6 +193,11 @@ export function createWorld(scene) {
       water.material.uniforms.time.value = t * .6; flat.material.normalMap.offset.set(t * .02, t * .013);
       sunLight.intensity = mood.light; hemi.color.set(mood.low); hemi.intensity = mood.hemi;
       boats.forEach((b, i) => { b.position.y = -1.2 + Math.sin(t * 1.2 + i * 2) * .12; b.rotation.z = Math.sin(t * .9 + i) * .03; });
+      for (const q of gulls) {
+        const a = t * q.s + q.p, flap = Math.sin(t * 7 + q.p) * .5;
+        q.g.visible = !mood.rain; q.g.position.set(Math.cos(a) * q.r, q.h + Math.sin(a * 2), -70 + Math.sin(a) * q.r);
+        q.g.rotation.y = -a; q.a.rotation.z = flap; q.b.rotation.z = -flap;
+      }
       let strike = false;
       if (mood.rain) {
         const a = rg.attributes.position.array;
