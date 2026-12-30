@@ -47,6 +47,15 @@ export function createOpenWorld(scene) {
   const paint = std(0xd8d4bd);
   const roofM = material('planks', 0x6e3f33, 2, 2);
   const trunk = std(0x4a3627), leaf = std(0x2f4d2c), rock = std(0x6c6a66, { flatShading: true });
+  // Vertex-level foliage motion adds subtle wind response without per-tree CPU updates.
+  const windUniform = { value: 0 };
+  leaf.onBeforeCompile = (shader) => {
+    shader.uniforms.uFoliageWindTime = windUniform;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\\nuniform float uFoliageWindTime;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\\ntransformed.x += sin(position.y * 0.42 + uFoliageWindTime) * 0.045 * max(position.y, 0.0);\\ntransformed.z += cos(position.y * 0.31 + uFoliageWindTime * 0.73) * 0.025 * max(position.y, 0.0);');
+  };
+  leaf.customProgramCacheKey = () => 'last-light-foliage-wind-v1';
   const bulb = std(0x222222, { emissive: 0xffd39a, emissiveIntensity: 0 });
   // Facade texture: rows of windows, some lit after dark.
   const facade = (lit) => {
@@ -156,7 +165,8 @@ export function createOpenWorld(scene) {
       return false;
     },
     // Night lighting, wet roads and settled snow.
-    look(dark, wet, snow) {
+    look(dark, wet, snow, time = 0) {
+      windUniform.value = time;
       bulb.emissiveIntensity = dark * 7; for (const w of walls) w.emissiveIntensity = dark * 1.3;
       asphalt.roughness = .9 - wet * .7; asphalt.metalness = wet * .35;
       const white = new THREE.Color(0xdfe6ee);
